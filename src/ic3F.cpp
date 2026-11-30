@@ -406,10 +406,13 @@ void IC3F::makeSmoothPart(double x, double y, double eta, int Charge, double rap
  int ixc = (int)round((x - xmin) / dx);
  int iyc = (int)round((y - ymin) / dy);
  int izc = (int)round((eta - zmin) / dz);
+ const double sigmaEta = Rgz / (tau0 * cosh(eta) * cosh(rap));
+ const double nszReq = 10.0 * sigmaEta / dz + 1.0;
+ const int nsz = (nszReq < (double)nsmoothz) ? (int)std::ceil(nszReq) : nsmoothz;
  double norm_gauss = 0.0;
  for (int ix = ixc - nsmoothx; ix < ixc + nsmoothx + 1; ix++)
   for (int iy = iyc - nsmoothy; iy < iyc + nsmoothy + 1; iy++)
-   for (int iz = izc - nsmoothz; iz < izc + nsmoothz + 1; iz++)
+   for (int iz = izc - nsz; iz < izc + nsz + 1; iz++)
     if (ix > 0 && ix < nx && iy > 0 && iy < ny && iz > 0 && iz < nz) {
      const double xdiff = x - (xmin + ix * dx);
      const double ydiff = y - (ymin + iy * dy);
@@ -422,7 +425,7 @@ void IC3F::makeSmoothPart(double x, double y, double eta, int Charge, double rap
 
  for (int ix = ixc - nsmoothx; ix < ixc + nsmoothx + 1; ix++)
   for (int iy = iyc - nsmoothy; iy < iyc + nsmoothy + 1; iy++)
-   for (int iz = izc - nsmoothz; iz < izc + nsmoothz + 1; iz++)
+   for (int iz = izc - nsz; iz < izc + nsz + 1; iz++)
     if (ix > 0 && ix < nx && iy > 0 && iy < ny && iz > 0 && iz < nz) {
      const double xdiff = x - (xmin + ix * dx);
      const double ydiff = y - (ymin + iy * dy);
@@ -464,9 +467,9 @@ void IC3F::setIC(Fluid* f_p, Fluid* f_t, EoS* eos) {
  double Q_t[7], e_t, p_t, nb_t, nq_t, ns_t, vx_t, vy_t, vz_t;
  // output for debugging
  //ofstream feout("energy.dat");
- for (int ix = 0; ix < nx; ix++)
+ for (int iz = 0; iz < nz; iz++)
   for (int iy = 0; iy < ny; iy++)
-   for (int iz = 0; iz < nz; iz++) {
+   for (int ix = 0; ix < nx; ix++) {
     if (nevents == 0) {
      Q_p[T_] = T00_p[ix][iy][iz];  // /tau for Milne
      Q_p[X_] = 0.0;
