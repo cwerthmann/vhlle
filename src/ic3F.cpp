@@ -14,7 +14,8 @@
 
 using namespace std;
 
-IC3F::IC3F(Fluid *f_p, Fluid *f_t, int _nevents, double _snn, double _b_min, double _b_max, int _projA, int _targA, int _projZ, int _targZ, double _Rg, double _tau0, EoS* eos) {
+IC3F::IC3F(Fluid *f_p, Fluid *f_t, int _nevents, double _snn, double _b_min, double _b_max, 
+  int _projA, int _targA, int _projZ, int _targZ, double _Rg, double _tau0, string outputDir, EoS* eos) {
  nx = f_p->getNX();
  ny = f_p->getNY();
  nz = f_p->getNZ();
@@ -106,8 +107,54 @@ IC3F::IC3F(Fluid *f_p, Fluid *f_t, int _nevents, double _snn, double _b_min, dou
  mt19937 gen(rd());
 
  if (nevents < 0) {
-  cout << "nevents has to be positive" << endl;
-  exit(1);
+  string mcg_targ_filename = outputDir + "/mcg_targets.dat";
+  string mcg_proj_filename = outputDir + "/mcg_projectiles.dat";
+
+  ifstream mcg_targ(mcg_targ_filename);
+  ifstream mcg_proj(mcg_proj_filename);
+
+  if ( !(mcg_targ.is_open() && mcg_proj.is_open()) ) {
+    cout << "Unable to to open both " << mcg_targ_filename << " and " << mcg_proj_filename << endl;
+    cout << "nevents has to be positive or MC-Glauber nucleon data should be available" << endl;
+    exit(1);
+  }
+
+  string dummy;
+  int nev_targ = -1;
+  int nev_proj = -1;
+  mcg_targ >> dummy >> nev_targ;
+  mcg_proj >> dummy >> nev_proj;
+  if (nev_targ < 0 || (nev_targ != nev_proj)) {
+    cout << "Target and projectile nucleon data contains different number of events." << endl;
+    exit(1);
+  }
+  nevents = nev_targ;
+
+  std::vector<Nucleon> nucl_list;
+  for (int iev = 0; iev < nevents; iev++) {
+    nucl_list.clear();
+    // reading nucleon data of projectile nucleus
+    for (int i = 0; i < projA; i++) {
+      double x, y, z;
+      mcg_targ >> x >> y >> z;
+      z = z / gamma + z0_proj;
+      double eta = asinh(z * cosh(rap_beam) / tau0 - sinh(rap_beam)) + rap_beam;
+      int charge = i < projZ ? 1 : 0;
+      nucl_list.push_back(Nucleon(x, y, eta, rap_beam, charge));
+      makeSmoothPart(x, y, eta, charge, rap_beam, true);
+    }
+    // reading nucleon data of target nucleus
+    for (int i = 0; i < targA; i++) {
+      double x, y, z;
+      mcg_proj >> x >> y >> z;
+      z = z / gamma + z0_targ;
+      double eta = asinh(z * cosh(rap_beam) / tau0 + sinh(rap_beam)) - rap_beam;
+      int charge = i < targZ ? 1 : 0;
+      nucl_list.push_back(Nucleon(x, y, eta, -rap_beam, charge));
+      makeSmoothPart(x, y, eta, charge, -rap_beam, false);
+    }
+    nucleons.push_back(nucl_list);
+  }
  } else if (nevents == 0) {
   double ep_norm = 0, nbp_norm = 0, nqp_norm = 0;
   double et_norm = 0, nbt_norm = 0, nqt_norm = 0;
